@@ -519,10 +519,10 @@ function heroHtml() { return $('#hero-tpl').innerHTML; }
 function renderHome() {
   const running = S.status === 'running', done = S.status === 'done';
   let cta;
-  if (running) { const sk = curSkill(); const left = S.phase === 'run' && S.mode === 'exam' ? ' · ' + mmss(S.secDur - (Date.now() - S.secStart) / 1000) + ' left' : ''; cta = `<button class="btn block" data-go="test">Continue: ${esc(PLAN[sk].label)}${left}</button>`; }
+  if (running) { const sk = curSkill(); const left = S.phase === 'run' && S.mode === 'exam' ? ' · ' + mmss(S.secDur - (Date.now() - S.secStart) / 1000) + ' left' : ''; cta = `<button class="btn block" data-go="test">${S.phase === 'menu' ? 'Continue the test' : 'Continue: ' + esc(PLAN[sk].label) + left}</button>`; }
   else if (done) cta = `<button class="btn block" data-go="results">See my results</button>`;
   else cta = `<button class="btn block" data-go="test">Start the test</button>`;
-  const status = sk => { if (!S.skills.includes(sk) || S.status === 'idle') return ''; const i = S.skills.indexOf(sk); if (done || i < S.si) return '<span class="chip gd">Done</span>'; if (running && i === S.si) return '<span class="chip or">Now</span>'; return '<span class="chip">Next</span>'; };
+  const status = sk => { if (!S.skills.includes(sk) || S.status === 'idle') return ''; const i = S.skills.indexOf(sk); if (done) return '<span class="chip gd">Done</span>'; if (running && S.phase === 'run' && i === S.si) return '<span class="chip or">Now</span>'; return S.fo && S.fo.used[sk] ? '<span class="chip gd">Started</span>' : ''; };
   const blurb = { reading: '4 passages · 40 questions', listening: '8 announcements · 3 conversations · 3 talks', writing: `${W1FORM[0].toUpperCase() + W1FORM.slice(1)} 120+ words · essay 250+ words`, speaking: 'Interview · long turn · discussion' };
   const install = standalone() || running || S.pending ? '' : installEvt ? `<div class="card row"><div class="grow"><b>Install the app</b><div class="sub" style="margin:2px 0 0">Open the test from your home screen, full screen.</div></div><button class="btn sm" id="btn-install">Install</button></div>`
     : isIOS ? `<div class="card"><b>Add to your home screen</b><div class="sub" style="margin:4px 0 0">In Safari, tap <b>Share</b> <span aria-hidden="true">⎋</span> then <b>Add to Home Screen</b>. The test then opens full screen like an app.</div></div>` : '';
@@ -574,7 +574,7 @@ function renderStart() {
       $$('#pick .skill').forEach(card => { let any = false; $$('.pchips button', card).forEach(b => { const on = !!curAsg.parts[b.dataset.part]; b.classList.toggle('on', on); any = any || on; }); card.querySelector('input').checked = any; card.classList.toggle('off', !any); });
       mode = 'exam'; $$('#mode-seg button').forEach(x => x.classList.toggle('on', x.dataset.mode === 'exam')); modeNote();
       const ps = PARTS.filter(p => curAsg.parts[p.id]);
-      note.hidden = false; note.innerHTML = `Your teacher has set this test for class <b>${esc(curAsg.code)}</b>: ${ps.map(p => esc(p.id) + ' ' + p.min + '′').join(' · ')} (${ps.reduce((s, p) => s + p.min, 0)} min). Exam mode; each part closes when its own time is up.`;
+      note.hidden = false; note.innerHTML = `Your teacher has set this test for class <b>${esc(curAsg.code)}</b>: ${ps.map(p => esc(p.id) + ' ' + p.min + '′').join(' · ')} (${ps.reduce((s, p) => s + p.min, 0)} min). Do the skills in any order; each skill has its own clock.`;
     } else if (curAsg === 'closed') { note.hidden = false; note.textContent = 'This test is open only to the classes your teacher has set. Check your class.'; }
     else { note.hidden = true; }
     pickSum();
@@ -645,7 +645,7 @@ function renderRun() {
   let body = '', foot = '';
   const its = takenItems().filter(it => it.skill === sk), answered = its.filter(it => S.answers[it.id]).length;
   const lastPart = S.pi >= curParts().length - 1;
-  const finishBtn = `<button class="go orange" id="btn-finish">${S.si >= S.skills.length - 1 ? 'Submit' : 'Finish'}</button>`;
+  const finishBtn = `<button class="go orange" id="btn-finish">All skills</button>`;
   if (p.kind === 'reading') {
     const items = p.src.items, qi = Math.min(S.qi[p.id] || 0, items.length - 1), it = items[qi];
     body = `<div class="rsplit" id="rsplit" style="--ph:${S.ph}%"><div class="rpass${S.passOpen ? '' : ' closed'}" id="rpass"><h3>${esc(p.title)}</h3>${p.src.paras.map((t, i) => `<p><span class="pn">${i + 1}</span>${esc(t)}</p>`).join('')}</div>
@@ -759,7 +759,7 @@ function openGrid() {
   } else {
     html = parts.map((pp, i) => `<button class="sk-item" style="width:100%;text-align:left;margin:0 0 8px" data-gp="${i}" ${partShut(i) && i !== S.pi ? 'disabled' : ''}><div class="grow"><b>${esc(pp.title)}</b><small>${pp.kind === 'writing' ? words(S.writing[pp.id]) + ' words' : pp.kind === 'prep' ? (S.writing.notes ? 'notes made' : 'no notes') : RECS[pp.id] ? 'recorded' : 'not recorded'} · ${pp.min} min</small></div>${i === S.pi ? '<span class="chip or">Now</span>' : ''}</button>`).join('');
   }
-  html += `<button class="btn orange block" style="margin-top:16px" data-fin>${S.si >= S.skills.length - 1 ? 'Submit the test' : 'Finish ' + PLAN[sk].label}</button>`;
+  html += `<button class="btn orange block" style="margin-top:16px" data-fin>All skills</button>`;
   openSheet(PLAN[sk].label + ' · overview', html, sb => {
     sb.onclick = e => {
       const q = e.target.closest('[data-gq]'); if (q) { const [i, k] = q.dataset.gq.split(':').map(Number); closeSheet(); if (sk === 'reading') { if (i === S.pi) { S.qi[curParts()[i].id] = k; save(); renderRun(); } else gotoPart(i, k); } else { if (i !== S.pi) gotoPart(i); setTimeout(() => { const el = $(`[data-item="${CSS.escape(PART_ITEMS[curParts()[i].id][k].id)}"]`); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 60); } return; }
@@ -1075,10 +1075,10 @@ closePart = function (p) { if (p && p.kind === 'listening' && liveSharedNow()) r
 /* checks only (?local=1): a hook to fill answers without tapping each one */
 if (LOCAL) window.__mt = { get: () => S, set: f => { f(S, TEST); save(); if (S.status === 'running' && document.body.classList.contains('exam')) renderExam(); } };
 /* ====================== TAKE-HOME GUARD (16/12/2026) ====================== */
-// Identity photos at the start and about every 5 minutes of Speaking, speaking recordings sent to the teacher, closing time of
-// the class, copy / paste / print blocking with a name watermark. Shared by the computer page and the phone app.
+// Identity photos (start, Speaking Part 2, end of Speaking), speaking recordings sent to the teacher, closing time of the class,
+// free order of the skills with a way back, copy / paste / print blocking with a name watermark. Shared by the computer page and the phone app.
 // A web page cannot stop a phone or the system from taking a screenshot: the watermark makes a leaked picture traceable.
-const GD = { url: /\/mt-api$/.test(CONFIG.API_URL || '') ? CONFIG.API_URL.replace(/mt-api$/, 'mt-guard') : '', cfg: null, off: 0, ok: false, busy: false, up: [], sent: {}, ev: store.get('gd-ev', { copy: 0, paste: 0, away: 0, shot: 0 }), evSent: '', every: 300, stream: null, done: null };
+const GD = { url: /\/mt-api$/.test(CONFIG.API_URL || '') ? CONFIG.API_URL.replace(/mt-api$/, 'mt-guard') : '', cfg: null, off: 0, ok: false, busy: false, up: [], sent: {}, ev: store.get('gd-ev', { copy: 0, paste: 0, away: 0, shot: 0 }), evSent: '', stream: null, done: null };
 const gdStaff = () => typeof isStaff === 'function' && isStaff();
 const gdTa = () => $('#ta') || $('#ta-W1') || $('#ta-W2');
 const gdNow = () => Date.now() + GD.off;
@@ -1095,17 +1095,17 @@ body.gd-on #gd-wm{display:block}
 #gd-veil.on{display:flex}
 #gd-modal{z-index:9600;background:rgba(29,18,40,.94);overflow:auto;align-items:flex-start}#gd-modal.on{display:flex}
 #gd-box{background:#fff;color:#2b2033;border-radius:18px;max-width:460px;width:100%;padding:20px;margin:auto;font-weight:400;font-size:16px;text-align:left}
-#gd-box h2{margin:0 0 8px;color:#613087;font-size:21px}#gd-box p{margin:0 0 10px;color:#2b2033}#gd-box label{display:flex;gap:10px;margin:12px 0;font-weight:600;color:#2b2033}#gd-box label input{width:20px;height:20px;flex:none;margin-top:3px}
+#gd-box h2{margin:0 0 8px;color:#613087;font-size:21px}#gd-box p{margin:0 0 10px;color:#2b2033}#gd-box p.sm{font-size:13.5px;color:#6b6075;margin:0 0 12px}
 #gd-cam{position:relative;width:min(100%,290px);aspect-ratio:3/4;max-height:52vh;margin:8px auto;border-radius:16px;overflow:hidden;background:#000}
 #gd-cam video{width:100%;height:100%;object-fit:cover;display:block;transform:scaleX(-1)}
 #gd-cam:after{content:"";position:absolute;left:16%;right:16%;top:8%;bottom:22%;border:4px solid #FCB715;border-radius:50%;pointer-events:none}
 #gd-msg{text-align:center;font-weight:700;font-size:18px;min-height:28px}#gd-box #gd-err{color:#b3261e;font-weight:600}
 #gd-box button{width:100%;min-height:48px;border:0;border-radius:12px;background:#613087;color:#fff;font:700 17px system-ui,sans-serif;cursor:pointer;margin-top:8px}#gd-box button[disabled]{opacity:.45}#gd-box button.gh{background:#efe7f5;color:#613087}
 #gd-note,#gd-hold{margin:0 0 14px;padding:12px 14px;border-radius:12px;background:#fff4d6;color:#4a3300;border:1px solid #f0cf7a;font-size:15px;line-height:1.5}#gd-hold{margin:12px 0 0}
-#gd-type{margin:0 0 8px;padding:8px 12px;border-radius:10px;background:#fff4d6;color:#4a3300;font-size:14px;font-weight:600}
 .gd-st{border-top:1px solid var(--line,#ddd);padding:12px 0}.gd-ph{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.gd-ph figure{margin:0;width:120px;font-size:12px;line-height:1.35}.gd-ph img{width:120px;height:120px;object-fit:cover;border-radius:10px;display:block;cursor:zoom-in}.gd-st audio{width:100%;max-width:460px;display:block;margin:4px 0 10px}
+.fo-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 0;border-top:1px solid var(--line,#ddd)}.fo-row b{display:block;font-size:17px}.fo-row small{display:block;color:var(--muted,#6b6075);font-size:14px;line-height:1.5}.fo-row .btn{flex:none;min-width:112px}.fo-row .btn[disabled]{opacity:.5}#sk-nav span[data-fo]{cursor:pointer}
 @media print{body.gd-on *{display:none!important}}`; document.head.appendChild(st);
-  const d = document.createElement('div'); d.innerHTML = '<div id="gd-wm"></div><div id="gd-veil">Nội dung bài thi đang được che.<br>Bấm vào đây để quay lại làm bài.</div><div id="gd-modal" role="dialog" aria-modal="true"><div id="gd-box"></div></div>';
+  const d = document.createElement('div'); d.innerHTML = '<div id="gd-wm"></div><div id="gd-veil">Back to the test</div><div id="gd-modal" role="dialog" aria-modal="true"><div id="gd-box"></div></div>';
   while (d.firstChild) document.body.appendChild(d.firstChild); })();
 
 /* ---------- closing time ---------- */
@@ -1149,7 +1149,7 @@ function gdRecs() {
   ['S1', 'S2', 'S3'].forEach(k => {
     const r = RECS[k]; if (!r || gdSeen[k] === r.url) return; gdSeen[k] = r.url; GD.sent[k] = 'wait';
     const o = { kind: 'speaking', part: k, sec: r.sec || 0, vid: gdVid(), clientId: S.clientId, name: S.name, sid: S.sid };
-    fetch(r.url).then(x => x.blob()).then(b => { GD.up.push({ o, blob: new Blob([b], { type: (b.type || 'audio/webm').split(';')[0] }), cb: ok => { if (gdSeen[k] === r.url) GD.sent[k] = ok ? 'ok' : 'bad'; } }); gdRecNote(); gdPump(); }).catch(() => { gdSeen[k] = ''; });
+    fetch(r.url).then(x => x.blob()).then(b => { GD.up.push({ o, blob: new Blob([b], { type: (b.type || 'audio/webm').split(';')[0] }), cb: ok => { if (gdSeen[k] === r.url) GD.sent[k] = ok ? 'ok' : 'bad'; if (ok) { (S.recOk = S.recOk || {})[k] = 1; save(); } } }); gdRecNote(); gdPump(); }).catch(() => { gdSeen[k] = ''; });
   });
 }
 window.addEventListener('beforeunload', e => { if (GD.up.length || REC) { e.preventDefault(); e.returnValue = ''; } });
@@ -1175,35 +1175,35 @@ async function gdShot(v) {
 const GD_ERR = { dark: 'Ảnh quá tối. Hãy ra chỗ sáng hơn rồi chụp lại.', blank: 'Camera đang bị che. Hãy mở camera rồi chụp lại.', noface: 'Chưa thấy khuôn mặt. Đưa mặt vào khung rồi chụp lại.', many: 'Trong khung có nhiều hơn một người. Chỉ học viên dự thi được ở trong khung.',
   nocam: 'Không mở được camera. Nếu đang mở trong Zalo hoặc Facebook, hãy mở link bằng Safari hoặc Chrome. Máy không có camera thì làm bằng điện thoại.' };
 const gdErr = e => GD_ERR[e && e.message] || (e && e.name === 'NotAllowedError' ? 'Trình duyệt đang chặn camera. Vào cài đặt của trang, cho phép Camera, rồi bấm thử lại.' : GD_ERR.nocam);
-function gdFace(kind, who) {   // resolves 'ok' | 'cancel' | 'missed' | 'closed'
+function gdFace(kind, who, part) {   // one photo, looking straight; resolves 'ok' | 'cancel' | 'missed' | 'closed'
   return new Promise(res => {
     const login = kind === 'login', box = $('#gd-box'), m = $('#gd-modal'); let timer = null, over = false;
     const done = GD.done = r => { if (over) return; over = true; clearInterval(timer); gdStopCam(); m.classList.remove('on'); box.innerHTML = ''; GD.busy = false; GD.done = null; res(r); };
     GD.busy = true; gdVeil(false); m.classList.add('on');
+    const small = '<p class="sm">Chỉ giáo viên và quản trị viên xem được, chỉ dùng để xác nhận người dự thi và chấm bài.</p>';
     async function cam() {
-      const n = 1 + Math.floor(Math.random() * 4); let i = 0, v = null;
-      const st = login ? [['Nhìn thẳng vào camera', 'looking straight'], ['Giơ ' + n + ' ngón tay cạnh mặt', n + ' finger(s)']] : [['Nhìn vào camera và giơ ' + n + ' ngón tay', n + ' finger(s)']];
-      box.innerHTML = `<h2>${login ? 'Chụp ảnh xác nhận' : 'Kiểm tra khuôn mặt'}</h2><div id="gd-cam"><video playsinline muted autoplay></video></div><div id="gd-msg"></div><p id="gd-err" role="alert"></p><button id="gd-go" disabled>Chụp</button>${login ? '<button class="gh" id="gd-no">Để sau</button>' : '<p style="margin:10px 0 0;font-size:14px">Đồng hồ bài thi tạm dừng trong lúc chụp, tối đa 60 giây. <span id="gd-left"></span></p>'}`;
-      const go = $('#gd-go'), msg = $('#gd-msg'), err = $('#gd-err');
+      let v = null;
+      box.innerHTML = `<h2>Candidate verification</h2><div id="gd-cam"><video playsinline muted autoplay></video></div><div id="gd-msg">Look straight at the camera</div><p id="gd-err" role="alert"></p><button id="gd-go" disabled>Take photo</button>${login ? '<button class="gh" id="gd-no">Not now</button>' : '<p class="sm" style="margin:10px 0 0">The test clock is paused. <span id="gd-left"></span></p>'}`;
+      const go = $('#gd-go'), err = $('#gd-err');
       if (login) $('#gd-no').onclick = () => done('cancel');
-      const paint = () => { msg.textContent = (login ? 'Ảnh ' + (i + 1) + '/2 · ' : '') + st[i][0]; };
-      const open = async () => { err.textContent = ''; go.disabled = true; go.textContent = 'Đang mở camera…'; try { v = await gdCam(); if (over) { gdStopCam(); return; } paint(); go.textContent = 'Chụp'; go.disabled = false; } catch (e) { if (over) return; v = null; err.textContent = gdErr(e); go.textContent = 'Thử lại'; go.disabled = false; } };
+      const open = async () => { err.textContent = ''; go.disabled = true; go.textContent = 'Opening the camera…'; try { v = await gdCam(); if (over) { gdStopCam(); return; } go.textContent = 'Take photo'; go.disabled = false; } catch (e) { if (over) return; v = null; err.textContent = gdErr(e); go.textContent = 'Try again'; go.disabled = false; } };
       go.onclick = async () => {
         if (!v) return open(); go.disabled = true; err.textContent = '';
         try {
-          const blob = await gdShot(v); msg.textContent = 'Đang gửi ảnh…'; let j = null;
-          for (let k = 0; k < 3 && !(j && j.ok); k++) { try { j = await gdPost(Object.assign({ kind, part: login ? '' : (curPart() || {}).id || '', note: st[i][1] }, who), blob); } catch (e) { j = null; } if (over) return; if (j && j.error === 'closed') break; if (!(j && j.ok)) await new Promise(r => setTimeout(r, 1200)); }
+          const blob = await gdShot(v); go.textContent = 'Sending…'; let j = null;
+          for (let k = 0; k < 3 && !(j && j.ok); k++) { try { j = await gdPost(Object.assign({ kind, part: part || '', note: 'straight' }, who), blob); } catch (e) { j = null; } if (over) return; if (j && j.error === 'closed') break; if (!(j && j.ok)) await new Promise(r => setTimeout(r, 1200)); }
           if (over) return;
-          if (!(j && j.ok)) { paint(); err.textContent = j && j.error === 'closed' ? 'Bài thi đã khoá.' : 'Chưa gửi được ảnh. Kiểm tra mạng rồi bấm Chụp lại.'; go.disabled = false; return; }
-          if (++i >= st.length) return done('ok'); paint(); go.disabled = false;
-        } catch (e) { if (over) return; err.textContent = gdErr(e); go.disabled = false; }
+          if (j && j.ok) return done('ok');
+          err.textContent = j && j.error === 'closed' ? 'Bài thi đã khoá.' : 'Chưa gửi được ảnh. Kiểm tra mạng rồi chụp lại.';
+        } catch (e) { if (over) return; err.textContent = gdErr(e); }
+        go.textContent = 'Take photo'; go.disabled = false;
       };
       open();
     }
     if (login) {
-      box.innerHTML = `<h2>Xác nhận người dự thi</h2><p>Bài này làm ở nhà nên cần ảnh khuôn mặt để giáo viên đối chiếu: 2 ảnh trước khi vào thi và khoảng 5 phút một ảnh trong phần Speaking.</p><p>Ảnh, phần ghi âm bài nói và số lần rời trang được lưu riêng cho bài thi này. Chỉ giáo viên và quản trị viên xem được, chỉ dùng để xác nhận người dự thi và chấm bài.</p><label><input type="checkbox" id="gd-yes"><span>Tôi là ${esc(who.name)} và đồng ý cho chụp, lưu ảnh với mục đích trên.</span></label><button id="gd-next" disabled>Mở camera</button><button class="gh" id="gd-no">Để sau</button>`;
-      $('#gd-yes').onchange = e => { $('#gd-next').disabled = !e.target.checked; }; $('#gd-next').onclick = cam; $('#gd-no').onclick = () => done('cancel');
-    } else { let left = 60; timer = setInterval(() => { left--; const l = $('#gd-left'); if (l) l.textContent = 'Còn ' + left + ' giây.'; if (left <= 0) done('missed'); }, 1000); cam(); }
+      box.innerHTML = `<h2 style="margin:0">Candidate verification</h2><p style="margin:2px 0 10px;font-weight:600">Xác nhận người dự thi</p>${small}<button id="gd-next">Agree and open the camera</button><button class="gh" id="gd-no">Not now</button>`;
+      $('#gd-next').onclick = cam; $('#gd-no').onclick = () => done('cancel');
+    } else { let left = 60; timer = setInterval(() => { left--; const l = $('#gd-left'); if (l) l.textContent = left + ' s left.'; if (left <= 0) done('missed'); }, 1000); cam(); }
   });
 }
 document.addEventListener('click', async e => {   // before the page's own Start: closing time, then the photos
@@ -1222,17 +1222,17 @@ document.addEventListener('click', async e => {   // before the page's own Start
 function gdNote() {
   const b = $('#btn-start'); if (!b) return; let n = $('#gd-note'); if (!n) { n = document.createElement('div'); n.id = 'gd-note'; b.parentElement.insertBefore(n, b); }
   const sid = ($('#f-sid') || {}).value || '', dl = gdDeadline(sid), shut = dl && gdNow() >= dl;
-  const h = (dl ? '<b>' + (shut ? 'Lớp ' + esc(sid) + ' đã khoá lúc ' + gdHm(dl) + '.' : 'Link khoá lúc ' + gdHm(dl) + '.') + '</b> ' + (shut ? '' : 'Đến giờ, bài đang làm sẽ tự nộp. Làm đủ 4 kỹ năng mất khoảng 3 giờ. ') : '') + (shut ? '' : 'Cần camera và micro: chụp ảnh xác nhận khi vào thi và trong phần Speaking. Bài thi chặn sao chép và dán; tên học viên in mờ trên màn hình.');
+  const h = (dl ? '<b>' + (shut ? 'Lớp ' + esc(sid) + ' đã khoá lúc ' + gdHm(dl) + '.' : 'Link khoá lúc ' + gdHm(dl) + '.') + '</b>' : '') + (shut ? '' : (dl ? '<br>' : '') + 'Cần camera và micro: chụp ảnh xác nhận khi vào thi và trong phần Speaking');
   if (n.dataset.h !== h) { n.innerHTML = h; n.dataset.h = h; }
 }
 
 /* ---------- copy, paste, print, screenshots ---------- */
 const gdCount = k => { GD.ev[k]++; store.set('gd-ev', GD.ev); };
 let gdTip = 0;
-const gdSay = t => { if (Date.now() - gdTip < 2500) return; gdTip = Date.now(); const d = document.createElement('div'); d.textContent = t; d.style.cssText = 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:9700;background:#2b2033;color:#fff;padding:10px 16px;border-radius:12px;font:600 15px system-ui;max-width:88vw'; document.body.appendChild(d); setTimeout(() => d.remove(), 2400); };
+const gdSay = t => { if (!t || Date.now() - gdTip < 2500) return; gdTip = Date.now(); const d = document.createElement('div'); d.textContent = t; d.style.cssText = 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:9700;background:#2b2033;color:#fff;padding:10px 16px;border-radius:12px;font:600 15px system-ui;max-width:88vw'; document.body.appendChild(d); setTimeout(() => d.remove(), 2400); };
 const gdNo = (k, t) => e => { if (!gdOn()) return; e.preventDefault(); e.stopPropagation(); gdCount(k); gdSay(t); };
 ['copy', 'cut'].forEach(v => document.addEventListener(v, gdNo('copy', 'Không sao chép được nội dung bài thi.'), true));
-['paste', 'drop'].forEach(v => document.addEventListener(v, gdNo('paste', 'Không dán được. Hãy tự gõ bài viết.'), true));
+['paste', 'drop'].forEach(v => document.addEventListener(v, gdNo('paste', ''), true));
 document.addEventListener('beforeinput', e => { if (gdOn() && /^insertFrom(Paste|Drop)/.test(e.inputType || '')) e.preventDefault(); }, true);
 // typing only: a phone keyboard can insert a whole clipping without a paste event, so any single insertion over 30 characters is taken out again
 const gdPrev = new WeakMap(), gdBox = e => e.target && e.target.tagName === 'TEXTAREA' && gdOn() && S.status === 'running';
@@ -1241,10 +1241,9 @@ document.addEventListener('beforeinput', e => { if (gdBox(e)) gdPrev.set(e.targe
 document.addEventListener('input', e => {
   if (!gdBox(e) || /^history/.test(e.inputType || '')) return;
   const el = e.target, p = gdPrev.get(el) || { v: '', a: 0, s: 0 };
-  if (el.value.length - (p.v.length - p.s) > 30) { el.value = p.v; try { el.setSelectionRange(p.a, p.a); } catch (x) {} gdCount('paste'); gdSay('Không dán được. Hãy tự gõ bài viết.'); }
+  if (el.value.length - (p.v.length - p.s) > 30) { el.value = p.v; try { el.setSelectionRange(p.a, p.a); } catch (x) {} gdCount('paste'); }
   gdPrev.set(el, { v: el.value, a: el.selectionStart, s: 0 });
 }, true);
-function gdTyped() { const p = S.status === 'running' && S.phase === 'run' ? curPart() : null, el = p && p.kind === 'writing' ? gdTa() : null; if (!el || $('#gd-type')) return; const d = document.createElement('div'); d.id = 'gd-type'; d.textContent = 'Ô này chỉ nhận chữ gõ từ bàn phím, không nhận đoạn văn dán vào.'; el.before(d); }
 ['contextmenu', 'dragstart'].forEach(v => document.addEventListener(v, e => { if (gdOn()) e.preventDefault(); }, true));
 function gdVeil(on) { $('#gd-veil').classList.toggle('on', !!on); }
 const gdWipe = () => { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(' ').catch(() => {}); };
@@ -1277,24 +1276,107 @@ function gdHold() {
   } else if (GD.held) { GD.held = false; if (n) n.remove(); if (typeof TAB === 'undefined' || TAB === 'results') _gdResults(); }
 }
 
-/* ---------- one clock ---------- */
-async function gdCheck() {   // a photo about every 5 minutes of Speaking, never in the middle of a recording
-  if (GD.busy || REC || S.status !== 'running' || S.phase !== 'run' || curSkill() !== 'speaking' || document.hidden) return;
-  if (!S.gdNext) { S.gdNext = S.secStart + GD.every * 1000; save(); }
-  if (Date.now() < S.gdNext) return;
-  $$('audio').forEach(a => a.pause());
-  const p = curPart(), used = S.partTime[p.id] || 0; let t = Date.now();
-  const hold = () => { const n = Date.now(); S.secStart += n - t; t = n; S.partTime[p.id] = used; S.lastTick = n; }, iv = setInterval(hold, 250);   // the exam clock stands still
-  const r = await gdFace('check', {}); clearInterval(iv); hold();
-  if (r === 'closed' || S.status !== 'running') return;
-  if (r === 'missed') { GD.up.push({ o: { kind: 'missed', part: p.id } }); gdPump(); }
-  S.gdNext = Date.now() + GD.every * 1000; save();
+/* ---------- photos during Speaking: Part 2 and the end, never in the middle of a recording ---------- */
+async function gdPhoto(part) {
+  const r = await gdFace('check', {}, part); if (r === 'closed') return r;
+  if (r === 'missed') { GD.up.push({ o: { kind: 'missed', part } }); gdPump(); }
+  if (part === 'S2') S.gdP2 = 1; else S.gdEnd = 1; save(); return r;
 }
+async function gdCheck() {
+  if (GD.busy || REC || S.gdP2 || S.status !== 'running' || S.phase !== 'run' || document.hidden) return;
+  const p = curPart(); if (!p || p.id !== 'S2') return;
+  $$('audio').forEach(a => a.pause());
+  const used = S.partTime[p.id] || 0; let t = Date.now();
+  const hold = () => { const n = Date.now(); S.secStart += n - t; t = n; S.partTime[p.id] = used; S.lastTick = n; }, iv = setInterval(hold, 250);   // the clock stands still
+  const r = await gdPhoto('S2'); clearInterval(iv); if (r !== 'closed') hold();
+}
+
+/* ---------- free order: any skill first, back to any skill while it has time left ---------- */
+// Each skill has its own clock; it runs only while the student is in that skill. Nothing is sent before Submit (or the closing time).
+const FO_MOB = typeof TAB !== 'undefined';
+const foOn = () => !!GD.url && S.status === 'running' && S.mode === 'exam';
+const foTotal = sk => skillMinutes(sk) * 60;
+function fo() { if (!S.fo) { S.fo = { used: {}, pi: {} }; S.skills.slice(0, S.si).forEach(k => { S.fo.used[k] = S.secTime[k] || 0; }); S.t0 = S.startedAt || (S.si || S.phase === 'run' ? S.secStart : 0) || Date.now(); } S.partDone = {}; return S.fo; }
+const foLeft = sk => Math.max(0, foTotal(sk) - (fo().used[sk] || 0)), foShut = sk => foLeft(sk) < 2;
+function foKeep(auto) {   // stop the clock of the open skill and remember where the student was
+  const sk = curSkill(), p = curPart(), ta = gdTa(); if (ta && p && p.kind === 'writing') S.writing[p.id] = ta.value;
+  const el = Math.min(S.secDur, Math.max(0, (Date.now() - S.secStart) / 1000)); fo().used[sk] = auto ? S.secDur : el; fo().pi[sk] = S.pi;
+  S.secTime[sk] = Math.round(el); if (auto) S.secAuto[sk] = true; S.phase = 'menu'; save();
+}
+const foNav = () => { if (!FO_MOB) renderSkillNav(); };
+const foSay = m => { if (FO_MOB) toast(m, 3500); else gdSay(m); };
+const foPlaying = () => curSkill() === 'listening' && !!AU && !AU.paused && !AU.ended;
+async function foLeave(auto) {   // back to the list of skills
+  if (S.phase === 'run') {
+    if (!auto && foPlaying()) { foSay('The recording is playing. You can leave Listening when it ends.'); return false; }
+    const sk = curSkill(); clearInterval(tick); tick = null; foKeep(auto); await stopRec(); stopAudio();
+    if (auto) foSay(PLAN[sk].label + ': time is up. Your answers are kept.');
+    if (sk === 'speaking' && !S.gdEnd && !GD.busy && (auto || RECS.S3 || S.recS3)) { foMenu(); await new Promise(r => setTimeout(r, 400)); await gdPhoto('END'); }
+    if (S.status !== 'running') return false;
+  }
+  if (auto && S.skills.every(foShut)) { submitAll(); return true; }
+  foMenu(); window.scrollTo({ top: 0 }); return true;
+}
+async function foGo(i) {   // open a skill: the first time with its instructions, later straight where the student stopped
+  const sk = S.skills[i]; if (S.phase === 'run') { if (i === S.si) return; if (!(await foLeave(false))) return; }
+  if (foShut(sk)) { foSay('Time is up for ' + PLAN[sk].label + '.'); return; }
+  S.si = i;
+  if (!fo().used[sk]) { S.phase = 'intro'; save(); foNav(); _foIntro(); foTidy(); window.scrollTo({ top: 0 }); return; }
+  S.phase = 'run'; S.secDur = foTotal(sk); S.secStart = Date.now() - fo().used[sk] * 1000; S.pi = fo().pi[sk] || 0; S.lastTick = Date.now(); save();
+  foNav(); if (FO_MOB) { keepAwake(); renderRun(); } else renderSection(); window.scrollTo({ top: 0 });
+}
+function foState(sk) {
+  if (sk === 'writing') return `Task 1: ${words(S.writing.W1)} words · Task 2: ${words(S.writing.W2)} words`;
+  if (sk === 'speaking') { const n = ['S1', 'S2', 'S3'].filter(k => RECS[k] || (S.recOk || {})[k]).length; return n + ' of 3 parts recorded'; }
+  const its = takenItems().filter(x => x.skill === sk); return `${its.filter(x => S.answers[x.id]).length} of ${its.length} questions answered`;
+}
+function foMenu() {
+  clearInterval(tick); tick = null; S.phase = 'menu'; fo(); save(); foNav();
+  const rows = S.skills.map((sk, i) => { const u = fo().used[sk] || 0, shut = foShut(sk); return `<div class="fo-row"><div><b>${PLAN[sk].label}</b><small>${foState(sk)}</small><small>${shut ? 'Time is up' : u ? mmss(foLeft(sk)) + ' left' : skillMinutes(sk) + ' min'}</small></div><button class="btn${u ? ' ghost' : ''}" data-fo="${i}" ${shut ? 'disabled' : ''}>${shut ? 'Closed' : u ? 'Continue' : 'Start'}</button></div>`; }).join('');
+  const dl = gdDeadline(S.sid), body = `<h2>Choose a skill</h2><p class="sub">Start with any skill. You can come back to a skill and check your answers while it has time left. Its clock stops when you leave it.${dl ? ' The test closes at <b>' + gdHm(dl) + '</b>.' : ''}</p>${rows}`;
+  if (FO_MOB) {
+    document.body.classList.add('exam'); closeSheet();
+    view.innerHTML = `<div class="xbar"><div class="top"><button class="icon-btn" id="btn-x" aria-label="Leave">${IC.x}</button><div class="lbl"><b>Your test</b><small>${esc(S.name)}</small></div></div></div><div class="xbody"><div class="card">${body}</div></div><div class="xfoot"><button class="go orange" style="flex:1" id="fo-submit">Submit the test</button></div>`;
+    $('#btn-x').onclick = leaveAttempt;
+  } else {
+    $('#section-body').hidden = true; $('#testbar').hidden = true; const box = $('#section-intro'); box.hidden = false;
+    box.innerHTML = `<div class="card">${body}<p style="margin:18px 0 0"><button class="btn" id="fo-submit">Submit the test</button></p></div>`;
+  }
+  $('#fo-submit').onclick = foSubmit;
+}
+async function foSubmit() {
+  const its = takenItems(), left = its.filter(x => !S.answers[x.id]).length, no = S.skills.filter(sk => !fo().used[sk]).map(sk => PLAN[sk].label);
+  const ok = await ask(`${no.length ? 'Not started: ' + no.join(', ') + '. ' : ''}${left ? left + ' of ' + its.length + ' questions are unanswered. ' : ''}Submit the whole test? You cannot change it afterwards.`, 'Submit', 'Keep working');
+  if (!ok || S.status !== 'running') return;
+  if (fo().used.speaking && !S.gdEnd && !GD.busy) await gdPhoto('END');
+  if (S.status === 'running') submitAll();
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-fo]'); if (b && !b.disabled && foOn()) foGo(+b.dataset.fo); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('span[data-fo]') && foOn()) foGo(+e.target.dataset.fo); });
+function foTidy() {
+  if (!foOn()) return;
+  $$('ul.rules li').forEach(li => { if (/set a time for each part/.test(li.textContent)) li.textContent = 'Go through the parts in any order. You can leave this skill and come back to it while it has time left.'; else if (/section closes/.test(li.textContent)) li.textContent = 'The clock starts when you press the button and stops when you leave this skill.'; });
+  const x = $('#btn-exit-intro'); if (x && !x.dataset.fo0) { const n = x.cloneNode(false); n.dataset.fo0 = 1; n.textContent = '← All skills'; n.onclick = () => foMenu(); x.replaceWith(n); }
+  ['#btn-finish', '#btn-finish-top'].forEach(q => { const b = $(q); if (b && b.textContent !== 'All skills') b.textContent = 'All skills'; });
+  const f = $('#finish-note'); if (f && /then finish the section/.test(f.textContent)) f.textContent = 'Record each part. Your recordings are sent to your teacher.';
+  if (FO_MOB && S.phase === 'intro' && $('#btn-begin') && !$('#fo-back')) { const b = document.createElement('button'); b.id = 'fo-back'; b.className = 'btn ghost block'; b.style.marginTop = '12px'; b.textContent = '← All skills'; b.onclick = () => foMenu(); const c = $('.xbody .card'); if (c) c.appendChild(b); }
+}
+const _foIntro = renderIntro, _foFinish = finishSection, _foClosePart = closePart, _foSubmitAll = submitAll;
+renderIntro = function () { if (!foOn()) return _foIntro(); foMenu(); };
+finishSection = async function (auto) { if (!foOn()) return _foFinish(auto); if (S.phase === 'run') await foLeave(!!auto); };
+closePart = function (p) { if (!foOn()) _foClosePart(p); };
+submitAll = function () { if (S.t0) S.secStart = S.t0; return _foSubmitAll(); };
+if (FO_MOB) { const _run = renderRun; renderRun = function () { if (foOn() && S.phase === 'menu') return foMenu(); if (foOn()) fo(); const r = _run.apply(this, arguments); foTidy(); return r; }; }
+else {
+  const _sec = renderSection, _nav = renderSkillNav; renderSection = function () { if (foOn() && S.phase === 'menu') return foMenu(); if (foOn()) fo(); const r = _sec(); foTidy(); return r; };
+  renderSkillNav = function () { if (!foOn()) return _nav(); $('#sk-nav').innerHTML = S.skills.map((sk, i) => `<span role="button" tabindex="0" data-fo="${i}" class="${S.phase !== 'menu' && i === S.si ? 'cur' : fo().used[sk] ? 'done' : ''}">${PLAN[sk].label}</span>`).join(''); };
+}
+
 if (GD.url) {
   gdCfg().then(() => { gdNote(); gdHold(); }); setInterval(gdCfg, 120000);
   setInterval(() => {
-    const on = gdOn(); document.body.classList.toggle('gd-on', on); if (on) gdMark(); else gdVeil(false); gdTyped();
-    if (S.status === 'idle') gdNote(); gdRecs(); gdHold();
+    const on = gdOn(); document.body.classList.toggle('gd-on', on); if (on) gdMark(); else gdVeil(false);
+    if (S.status === 'idle') gdNote(); gdRecs(); if (RECS.S3 && !S.recS3 && S.status === 'running') S.recS3 = 1; gdHold(); foTidy();
     const dl = gdDeadline(S.sid); if (S.status === 'running' && dl && gdNow() >= dl) gdClose();
     gdCheck();
   }, 1000);
@@ -1309,7 +1391,7 @@ if (GD.url) {
 function gdCard() {
   const host = $('#teacher-panel'); if (!host || !GD.url || !gdStaff() || $('#gd-card')) return;
   const c = document.createElement('div'); c.className = 'card'; c.id = 'gd-card';
-  c.innerHTML = `<h2 style="margin:0">Identity photos and Speaking recordings</h2><p class="sub">Compare the two photos taken at the start with the photos taken during Speaking. The caption says what the student was asked to show. The page does not recognise faces: the decision is yours.</p><div class="lv-ctl"><button class="btn" id="gd-load">Load</button><input id="gd-find" placeholder="Find a name" aria-label="Find a name" style="min-height:40px;padding:0 10px">${isAdmin() ? '<button class="btn ghost sm" id="gd-del">Delete all photos of this test</button>' : ''}<span class="sub" id="gd-info"></span></div><div id="gd-list"></div>`;
+  c.innerHTML = `<h2 style="margin:0">Identity photos and Speaking recordings</h2><p class="sub">Compare the photo taken at the start with the photos taken in Speaking Part 2 and at the end of Speaking. The page does not recognise faces: the decision is yours.</p><div class="lv-ctl"><button class="btn" id="gd-load">Load</button><input id="gd-find" placeholder="Find a name" aria-label="Find a name" style="min-height:40px;padding:0 10px">${isAdmin() ? '<button class="btn ghost sm" id="gd-del">Delete all photos of this test</button>' : ''}<span class="sub" id="gd-info"></span></div><div id="gd-list"></div>`;
   const a = $('#live-card') || $('#teacher-panel > .card'); if (a) a.after(c); else host.prepend(c);
   const post = o => fetch(GD.url, { method: 'POST', body: JSON.stringify(Object.assign({ test: CONFIG.TEST_ID, user: A.name, password: A.password }, o)) }).then(r => r.json());
   let rows = [];
@@ -1318,7 +1400,7 @@ function gdCard() {
     const g = Object.values(by).filter(x => !q || norm(x[0].name).includes(q)).sort((x, y) => x[0].name.localeCompare(y[0].name, 'vi'));
     $('#gd-list').innerHTML = g.map(x => {
       const ph = x.filter(r => r.kind === 'login' || r.kind === 'check'), sp = x.filter(r => r.kind === 'speaking'), ev = x.filter(r => r.kind === 'events').pop(), ms = x.filter(r => r.kind === 'missed').length;
-      return `<div class="gd-st"><b>${esc(x[0].name)}</b> <span class="chip mu">${esc(x[0].sid)}</span> ${ms ? `<span class="chip or">${ms} photo check missed</span>` : ''} <span class="sub">${ev ? esc(ev.note) : ''}</span><div class="gd-ph">${ph.map(r => `<figure>${r.url ? `<img loading="lazy" src="${esc(r.url)}" alt="" data-big="${esc(r.url)}">` : '<i>deleted</i><br>'}${r.kind === 'login' ? 'Start' : 'Speaking ' + esc(r.part)} · ${fmtDate(r.created_at)}<br>${esc(r.note)}</figure>`).join('')}</div>${sp.map((r, i) => `<span class="sub">${esc(r.part)} · ${mmss(r.sec)} · ${fmtDate(r.created_at)}${sp.slice(i + 1).some(y => y.part === r.part) ? ' · replaced by a later take' : ''}</span>${r.url ? `<audio controls preload="none" src="${esc(r.url)}"></audio>` : ''}`).join('')}</div>`;
+      return `<div class="gd-st"><b>${esc(x[0].name)}</b> <span class="chip mu">${esc(x[0].sid)}</span> ${ms ? `<span class="chip or">${ms} photo check missed</span>` : ''} <span class="sub">${ev ? esc(ev.note) : ''}</span><div class="gd-ph">${ph.map(r => `<figure>${r.url ? `<img loading="lazy" src="${esc(r.url)}" alt="" data-big="${esc(r.url)}">` : '<i>deleted</i><br>'}${r.kind === 'login' ? 'Start' : r.part === 'END' ? 'End of Speaking' : r.part === 'S2' ? 'Speaking Part 2' : 'Speaking ' + esc(r.part)} · ${fmtDate(r.created_at)}${/deleted/.test(r.note) ? '<br>' + esc(r.note) : ''}</figure>`).join('')}</div>${sp.map((r, i) => `<span class="sub">${esc(r.part)} · ${mmss(r.sec)} · ${fmtDate(r.created_at)}${sp.slice(i + 1).some(y => y.part === r.part) ? ' · replaced by a later take' : ''}</span>${r.url ? `<audio controls preload="none" src="${esc(r.url)}"></audio>` : ''}`).join('')}</div>`;
     }).join('') || '<p class="sub">Nothing yet.</p>';
     $('#gd-info').textContent = g.length + ' sign-ins';
   };
