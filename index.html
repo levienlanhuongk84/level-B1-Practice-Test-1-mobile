@@ -1080,6 +1080,7 @@ if (LOCAL) window.__mt = { get: () => S, set: f => { f(S, TEST); save(); if (S.s
 // A web page cannot stop a phone or the system from taking a screenshot: the watermark makes a leaked picture traceable.
 const GD = { url: /\/mt-api$/.test(CONFIG.API_URL || '') ? CONFIG.API_URL.replace(/mt-api$/, 'mt-guard') : '', cfg: null, off: 0, ok: false, busy: false, up: [], sent: {}, ev: store.get('gd-ev', { copy: 0, paste: 0, away: 0, shot: 0 }), evSent: '', every: 300, stream: null, done: null };
 const gdStaff = () => typeof isStaff === 'function' && isStaff();
+const gdTa = () => $('#ta') || $('#ta-W1') || $('#ta-W2');
 const gdNow = () => Date.now() + GD.off;
 const gdDeadline = sid => { const d = GD.cfg && GD.cfg[String(sid || '').trim().toUpperCase()]; return d ? new Date(d).getTime() : 0; };
 const gdLast = () => Math.max(0, ...Object.values(GD.cfg || {}).map(d => new Date(d).getTime()));
@@ -1087,7 +1088,7 @@ const gdHm = t => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', min
 const gdOn = () => !!GD.url && !gdStaff() && (S.status === 'running' || (S.status === 'done' && gdNow() < gdDeadline(S.sid)));
 (() => { const st = document.createElement('style'); st.textContent = `
 body.gd-on{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-body.gd-on textarea,body.gd-on input{-webkit-user-select:text;user-select:text}
+body.gd-on textarea,body.gd-on input,body.gd-on .passage.hl-on{-webkit-user-select:text;user-select:text}
 #gd-wm{position:fixed;inset:0;z-index:9000;pointer-events:none;opacity:.11;display:none}
 body.gd-on #gd-wm{display:block}
 #gd-veil,#gd-modal{position:fixed;inset:0;z-index:9500;background:#1d1228;color:#fff;display:none;align-items:center;justify-content:center;text-align:center;padding:20px;font:600 18px/1.5 system-ui,sans-serif}
@@ -1101,6 +1102,7 @@ body.gd-on #gd-wm{display:block}
 #gd-msg{text-align:center;font-weight:700;font-size:18px;min-height:28px}#gd-box #gd-err{color:#b3261e;font-weight:600}
 #gd-box button{width:100%;min-height:48px;border:0;border-radius:12px;background:#613087;color:#fff;font:700 17px system-ui,sans-serif;cursor:pointer;margin-top:8px}#gd-box button[disabled]{opacity:.45}#gd-box button.gh{background:#efe7f5;color:#613087}
 #gd-note,#gd-hold{margin:0 0 14px;padding:12px 14px;border-radius:12px;background:#fff4d6;color:#4a3300;border:1px solid #f0cf7a;font-size:15px;line-height:1.5}#gd-hold{margin:12px 0 0}
+#gd-type{margin:0 0 8px;padding:8px 12px;border-radius:10px;background:#fff4d6;color:#4a3300;font-size:14px;font-weight:600}
 .gd-st{border-top:1px solid var(--line,#ddd);padding:12px 0}.gd-ph{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.gd-ph figure{margin:0;width:120px;font-size:12px;line-height:1.35}.gd-ph img{width:120px;height:120px;object-fit:cover;border-radius:10px;display:block;cursor:zoom-in}.gd-st audio{width:100%;max-width:460px;display:block;margin:4px 0 10px}
 @media print{body.gd-on *{display:none!important}}`; document.head.appendChild(st);
   const d = document.createElement('div'); d.innerHTML = '<div id="gd-wm"></div><div id="gd-veil">Nội dung bài thi đang được che.<br>Bấm vào đây để quay lại làm bài.</div><div id="gd-modal" role="dialog" aria-modal="true"><div id="gd-box"></div></div>';
@@ -1115,7 +1117,7 @@ async function gdCfg() {
 function gdClose() {   // time is up for the class: everything done so far is submitted
   if (S.status !== 'running') return;
   if (GD.done) GD.done('closed');
-  const ta = $('#ta'), p = S.phase === 'run' ? curPart() : null; if (ta && p && p.kind === 'writing') S.writing[p.id] = ta.value;
+  const ta = gdTa(), p = S.phase === 'run' ? curPart() : null; if (ta && p && p.kind === 'writing') S.writing[p.id] = ta.value;
   const sk = curSkill(); clearInterval(tick);
   if (sk && S.phase === 'run') { S.secTime[sk] = Math.min(S.secDur, Math.round((Date.now() - S.secStart) / 1000)); S.secAuto[sk] = true; }
   const m = $('#modal'); if (m) m.hidden = true;
@@ -1232,6 +1234,17 @@ const gdNo = (k, t) => e => { if (!gdOn()) return; e.preventDefault(); e.stopPro
 ['copy', 'cut'].forEach(v => document.addEventListener(v, gdNo('copy', 'Không sao chép được nội dung bài thi.'), true));
 ['paste', 'drop'].forEach(v => document.addEventListener(v, gdNo('paste', 'Không dán được. Hãy tự gõ bài viết.'), true));
 document.addEventListener('beforeinput', e => { if (gdOn() && /^insertFrom(Paste|Drop)/.test(e.inputType || '')) e.preventDefault(); }, true);
+// typing only: a phone keyboard can insert a whole clipping without a paste event, so any single insertion over 30 characters is taken out again
+const gdPrev = new WeakMap(), gdBox = e => e.target && e.target.tagName === 'TEXTAREA' && gdOn() && S.status === 'running';
+document.addEventListener('focusin', e => { if (gdBox(e)) gdPrev.set(e.target, { v: e.target.value, a: e.target.selectionStart, s: 0 }); }, true);
+document.addEventListener('beforeinput', e => { if (gdBox(e)) gdPrev.set(e.target, { v: e.target.value, a: e.target.selectionStart, s: e.target.selectionEnd - e.target.selectionStart }); }, true);
+document.addEventListener('input', e => {
+  if (!gdBox(e) || /^history/.test(e.inputType || '')) return;
+  const el = e.target, p = gdPrev.get(el) || { v: '', a: 0, s: 0 };
+  if (el.value.length - (p.v.length - p.s) > 30) { el.value = p.v; try { el.setSelectionRange(p.a, p.a); } catch (x) {} gdCount('paste'); gdSay('Không dán được. Hãy tự gõ bài viết.'); }
+  gdPrev.set(el, { v: el.value, a: el.selectionStart, s: 0 });
+}, true);
+function gdTyped() { const p = S.status === 'running' && S.phase === 'run' ? curPart() : null, el = p && p.kind === 'writing' ? gdTa() : null; if (!el || $('#gd-type')) return; const d = document.createElement('div'); d.id = 'gd-type'; d.textContent = 'Ô này chỉ nhận chữ gõ từ bàn phím, không nhận đoạn văn dán vào.'; el.before(d); }
 ['contextmenu', 'dragstart'].forEach(v => document.addEventListener(v, e => { if (gdOn()) e.preventDefault(); }, true));
 function gdVeil(on) { $('#gd-veil').classList.toggle('on', !!on); }
 const gdWipe = () => { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(' ').catch(() => {}); };
@@ -1280,7 +1293,7 @@ async function gdCheck() {   // a photo about every 5 minutes of Speaking, never
 if (GD.url) {
   gdCfg().then(() => { gdNote(); gdHold(); }); setInterval(gdCfg, 120000);
   setInterval(() => {
-    const on = gdOn(); document.body.classList.toggle('gd-on', on); if (on) gdMark(); else gdVeil(false);
+    const on = gdOn(); document.body.classList.toggle('gd-on', on); if (on) gdMark(); else gdVeil(false); gdTyped();
     if (S.status === 'idle') gdNote(); gdRecs(); gdHold();
     const dl = gdDeadline(S.sid); if (S.status === 'running' && dl && gdNow() >= dl) gdClose();
     gdCheck();
